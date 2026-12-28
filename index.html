@@ -1,0 +1,378 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>English Challenge - Week 1</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 18px;
+  font-family: Arial, sans-serif;
+  background: #f1f5fb;
+  color: #17233c;
+}
+
+.container {
+  max-width: 500px;
+  margin: 25px auto;
+  padding: 25px;
+  background: white;
+  border-radius: 22px;
+  text-align: center;
+  box-shadow: 0 8px 25px #00000010;
+}
+
+h1 { margin-bottom: 5px; }
+.subtitle { color: #718096; margin-bottom: 25px; }
+
+.word {
+  font-size: 38px;
+  font-weight: bold;
+  direction: ltr;
+  margin: 18px 0;
+}
+
+.sentence {
+  font-size: 23px;
+  direction: ltr;
+  margin: 15px 0;
+}
+
+.card {
+  background: #f3f6fc;
+  border-radius: 17px;
+  padding: 20px;
+  margin: 20px 0;
+}
+
+button {
+  border: none;
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin: 6px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.blue { background: #2878e8; color: white; }
+.red { background: #df4c55; color: white; }
+.gray { background: #e8eef8; color: #17233c; }
+.dark { background: #172f55; color: white; width: 90%; }
+
+.progress {
+  height: 9px;
+  background: #e8edf5;
+  border-radius: 20px;
+  overflow: hidden;
+  margin: 15px 0;
+}
+
+.bar {
+  height: 100%;
+  background: #2878e8;
+  width: 0%;
+}
+
+.status {
+  min-height: 30px;
+  color: #68758b;
+  margin: 15px 0;
+}
+
+.small {
+  font-size: 13px;
+  color: #78849a;
+  line-height: 1.7;
+}
+
+.hidden { display: none; }
+
+.success {
+  color: #16834b;
+  font-size: 23px;
+  font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>English Challenge 🇬🇧</h1>
+  <div class="subtitle">Week 1 – Listening & Speaking</div>
+
+  <div id="quiz">
+
+    <div id="counter"></div>
+
+    <div class="progress">
+      <div class="bar" id="bar"></div>
+    </div>
+
+    <div class="card">
+
+      <div class="small">
+        اسمع الكلمة جيدًا ثم أعد نطقها
+      </div>
+
+      <div class="word" id="word"></div>
+
+      <button class="blue" onclick="speakWord()">
+        🔊 اسمع الكلمة
+      </button>
+
+      <hr style="border:0;border-top:1px solid #ddd;margin:20px 0">
+
+      <div class="small">
+        اسمع الجملة ثم كررها بصوتك
+      </div>
+
+      <div class="sentence" id="sentence"></div>
+
+      <button class="blue" onclick="speakSentence()">
+        🔊 اسمع الجملة
+      </button>
+
+    </div>
+
+    <button class="red" id="recordBtn" onclick="recordVoice()">
+      🎙️ ابدأ التسجيل
+    </button>
+
+    <button class="gray" id="playBtn"
+      onclick="playRecording()" disabled>
+      ▶️ اسمع تسجيلي
+    </button>
+
+    <div class="status" id="status">
+      اضغط على التسجيل وكرر الكلمة والجملة.
+    </div>
+
+    <button class="dark" id="nextBtn"
+      onclick="nextQuestion()" disabled>
+      السؤال التالي ←
+    </button>
+
+    <p class="small">
+      سجّل صوتك واسمعه، وبعدها انتقل للسؤال التالي.
+    </p>
+
+  </div>
+
+  <div id="finish" class="hidden">
+
+    <h2>🎉 أحسنت!</h2>
+
+    <div class="success">
+      أنهيت اختبار الأسبوع الأول
+    </div>
+
+    <p>عدد الكلمات: 12 كلمة</p>
+    <p>راجع تسجيلاتك وتأكد من نطق الكلمات والجمل.</p>
+
+    <button class="blue" onclick="restart()">
+      إعادة الاختبار
+    </button>
+
+  </div>
+
+</div>
+
+<script>
+
+const questions = [
+  { word: "Hungry", sentence: "I am hungry." },
+  { word: "Thirsty", sentence: "I am thirsty." },
+  { word: "Water", sentence: "I want water." },
+  { word: "Food", sentence: "I want food." },
+  { word: "Sleep", sentence: "I want to sleep." },
+  { word: "Wake up", sentence: "Wake up!" },
+  { word: "Open", sentence: "Open the door." },
+  { word: "Close", sentence: "Close the door." },
+  { word: "Come", sentence: "Come here." },
+  { word: "Wait", sentence: "Wait for me." },
+  { word: "Give", sentence: "Give me the book." },
+  { word: "Take", sentence: "Take this." }
+];
+
+let current = 0;
+let recorder = null;
+let chunks = [];
+let recordingURL = null;
+let stream = null;
+
+function showQuestion() {
+
+  document.getElementById("word").textContent =
+    questions[current].word;
+
+  document.getElementById("sentence").textContent =
+    questions[current].sentence;
+
+  document.getElementById("counter").textContent =
+    "السؤال " + (current + 1) + " من 12";
+
+  document.getElementById("bar").style.width =
+    (current / 12 * 100) + "%";
+
+  document.getElementById("status").textContent =
+    "اسمع الكلمة ثم سجل صوتك.";
+
+  document.getElementById("playBtn").disabled = true;
+  document.getElementById("nextBtn").disabled = true;
+  document.getElementById("recordBtn").disabled = false;
+
+  if (recordingURL) {
+    URL.revokeObjectURL(recordingURL);
+    recordingURL = null;
+  }
+
+}
+
+function speak(text) {
+
+  if (!window.speechSynthesis) {
+    alert("المتصفح لا يدعم تشغيل الصوت.");
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const voice = new SpeechSynthesisUtterance(text);
+  voice.lang = "en-US";
+  voice.rate = 0.8;
+
+  window.speechSynthesis.speak(voice);
+}
+
+function speakWord() {
+  speak(questions[current].word);
+}
+
+function speakSentence() {
+  speak(questions[current].sentence);
+}
+
+async function recordVoice() {
+
+  const button = document.getElementById("recordBtn");
+
+  if (recorder && recorder.state === "recording") {
+    recorder.stop();
+    button.textContent = "🎙️ ابدأ التسجيل";
+    return;
+  }
+
+  if (!navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia ||
+      !window.MediaRecorder) {
+
+    alert("التسجيل غير مدعوم. افتح الموقع من Chrome باستخدام HTTPS.");
+    return;
+  }
+
+  try {
+
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: true
+    });
+
+    chunks = [];
+
+    recorder = new MediaRecorder(stream);
+
+    recorder.ondataavailable = function(event) {
+      if (event.data.size > 0) {
+        chunks.push(event.data);
+      }
+    };
+
+    recorder.onstop = function() {
+
+      const blob = new Blob(chunks, {
+        type: recorder.mimeType
+      });
+
+      recordingURL = URL.createObjectURL(blob);
+
+      document.getElementById("playBtn").disabled = false;
+      document.getElementById("nextBtn").disabled = false;
+
+      document.getElementById("status").textContent =
+        "تم التسجيل! اسمع صوتك الآن.";
+
+      stream.getTracks().forEach(track => track.stop());
+
+    };
+
+    recorder.start();
+
+    button.textContent = "⏹️ إيقاف التسجيل";
+
+    document.getElementById("status").textContent =
+      "جاري التسجيل... كرر الكلمة والجملة.";
+
+  } catch (error) {
+
+    alert("لم يتم السماح باستخدام الميكروفون. اسمح للمتصفح باستخدامه.");
+
+  }
+
+}
+
+function playRecording() {
+
+  if (!recordingURL) return;
+
+  const audio = new Audio(recordingURL);
+  audio.play();
+
+}
+
+function nextQuestion() {
+
+  current++;
+
+  if (current < questions.length) {
+
+    showQuestion();
+
+  } else {
+
+    document.getElementById("quiz").classList.add("hidden");
+    document.getElementById("finish").classList.remove("hidden");
+    document.getElementById("bar").style.width = "100%";
+
+  }
+
+}
+
+function restart() {
+
+  current = 0;
+
+  document.getElementById("finish").classList.add("hidden");
+  document.getElementById("quiz").classList.remove("hidden");
+
+  showQuestion();
+
+}
+
+showQuestion();
+
+</script>
+
+</body>
+</html>
